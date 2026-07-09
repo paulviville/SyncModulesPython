@@ -29,14 +29,20 @@ class CameraModule ( TransformModule ):
 		self.updateCamera( camera )
 
 	def updateCamera ( self, camera, sync=False ):
-		if camera.get( "fov ") is not None:
-			self._fov = camera[ "fov" ]
-		if camera.get( "aspect ") is not None:
-			self._aspect = camera[ "aspect" ]
-		if camera.get( "near ") is not None:
-			self._near = camera[ "near" ]
-		if camera.get( "far ") is not None:
-			self._far = camera[ "far" ]
+
+		fov = camera.get( "fov" )
+		near = camera.get( "near" )
+		far = camera.get( "far" )
+		aspect = camera.get( "aspect" )
+	
+		if fov is not None:
+			self._fov = fov
+		if aspect is not None:
+			self._aspect = aspect
+		if near is not None:
+			self._near = near
+		if far is not None:
+			self._far = far
 
 		self.onChange( self.commands.updateCamera, self.camera )
 

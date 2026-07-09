@@ -21,8 +21,7 @@ class PrimitiveModule ( TransformModule ):
 
 	def updatePrimitive ( self, primitive, sync=False ):
 		self._primitive = primitive
-
-		self.onChange( self.commands.updatePrimitive, self.transform )
+		self.onChange( self.commands.updatePrimitive, self.primitive )
 		if sync is True:
 			self.output( self.commands.updatePrimitive, { "primitive": self.primitive } )
 
