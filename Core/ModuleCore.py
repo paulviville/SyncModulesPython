@@ -1,68 +1,297 @@
-import uuid
+import logging
+from typing import Callable
+
+from .utils import newUUID, now
+
+logger = logging.getLogger( "SyncModules" )
+
 
 class ModuleCore:
-	_type = "ModuleCore"
+	"""
+	Base class of every synchronized module.
+
+	A module holds a piece of shared state. Each change is a method `( value, sync=False )`:
+	it updates the state, calls the change callbacks ( onChange ), and if sync is True sends the
+	matching command ( output ). Received commands ( input ) call the same method with sync=False,
+	so a remote change never gets sent back.
+
+	Payload, the message exchanged between peers for one module:
+	`{ "moduleUUID": str, "timestamp": ms, "command": str, "data": dict }`
+
+	Subclasses:
+
+	- set `type` and extend `commands` ( `class commands ( Parent.commands )` ),
+	- register command handlers in the constructor with setOnCommand,
+	- extend getState / setState calling super, guard every field with `if "field" in state`,
+	- extend delete calling `super( ).delete( sync )` last,
+	- call `ModuleTypes.register( Class )` after the class.
+
+	See Core/TemplateModule.py.
+	"""
+
+	type = "ModuleCore"
+
 	class commands:
+		any = "ANY" ### change name: callbacks registered with it are called on every change
 		setState = "SET_STATE"
+		setLabel = "SET_LABEL"
+		setLock = "SET_LOCK"
 
-	def __init__( self, UUID ):
-		self._UUID = UUID
+	def __init__ ( self, UUID: str=None, label: str=None ):
+		"""
+		:param UUID: random if omitted
+		:param label: type if omitted
+		"""
+		self._UUID = UUID if UUID is not None else newUUID( )
+		self._label = label if label is not None else self.type
+		self._lock = False
+
 		self._outputFn = None
-		self._commandCallbacks = { }
-		self._changeCallbacks = { }
-		# self.setOnCommand( self.commands.setState, lambda state: print( "SET_STATE", self.type, state ) )
+		self._commandCallbacks = { } ### command -> [ callback( data ) ]
+		self._changeCallbacks = { } ### change -> [ callback( data, change ) ]
+
+		self._registry = None
+
 		self.setOnCommand( self.commands.setState, lambda state: self.setState( state ) )
+		self.setOnCommand( self.commands.setLabel, lambda data: self.setLabel( data[ "label" ] ) )
+		self.setOnCommand( self.commands.setLock, lambda data: self.setLock( data[ "lock" ] ) )
 
 	@property
-	def UUID ( self ):
+	def UUID ( self ) -> str:
 		return self._UUID
-	
-	@property
-	def type ( self ):
-		return self._type
 
-	def setOutputFn ( self, outputFn ):
+	@property
+	def registry ( self ):
+		"""
+		:return: ModulesRegistry holding the module, None if none
+		"""
+		return self._registry
+
+	def setOutputFn ( self, outputFn: Callable ) -> None:
+		"""
+		:param outputFn: function( payload ), sends payloads to the network
+		"""
 		self._outputFn = outputFn
 
-	def input ( self, payload ):
-		command = payload[ "command" ]
-		data = payload[ "data" ]
-		self.onCommand( command, data )
+	def setRegistry ( self, registry ) -> None:
+		"""
+		:param registry: ModulesRegistry holding the module
+		"""
+		self._registry = registry
 
-	def output ( self, command, data ):
-		payload =  {
-			"moduleUUID": str( self._UUID ),
+	def input ( self, payload: dict ) -> None:
+		"""
+		Applies a received payload. A failing handler is logged, never raised:
+		one malformed message must not take down a client.
+
+		:param payload: see the class documentation
+		"""
+		command = payload.get( "command" )
+
+		try:
+			self.onCommand( command, payload.get( "data" ) )
+		except Exception:
+			logger.exception( f"{ self.type } - { self._UUID } - { command } failed" )
+
+	def output ( self, command: str, data: dict ) -> None:
+		"""
+		Sends a command.
+
+		:param command: one of commands
+		:param data: command dependent
+		"""
+		if self._outputFn is not None:
+			self._outputFn( self.encode( command, data ) )
+
+	def encode ( self, command: str, data: dict ) -> dict:
+		"""
+		:param command: one of commands
+		:param data: command dependent
+		:return: payload
+		"""
+		return {
+			"moduleUUID": self._UUID,
+			"timestamp": now( ),
 			"command": command,
 			"data": data
 		}
-		if self._outputFn is not None:
-			self._outputFn( payload )
 
-	def setOnCommand ( self, command, callback ):
+	def setOnCommand ( self, command: str, callback: Callable ) -> Callable:
+		"""
+		Adds a handler for a received command.
+
+		:param command: one of commands
+		:param callback: function( data )
+		:return: unsubscribe function, removes this subscription only, safe to call twice
+		"""
+		return self._subscribe( self._commandCallbacks, command, callback )
+
+	def removeOnCommand ( self, command: str, callback: Callable ) -> bool:
+		"""
+		Removes one subscription of callback for command.
+
+		:param command: one of commands
+		:param callback: function given to setOnCommand
+		:return: True if a subscription was removed
+		"""
+		return self._unsubscribe( self._commandCallbacks, command, callback )
+
+	def onCommand ( self, command: str, data: dict ) -> None:
+		"""
+		Calls the handlers of a received command.
+
+		:param command: one of commands
+		:param data: command dependent
+		"""
 		if command not in self._commandCallbacks:
-			self._commandCallbacks[ command ] = [ ]
-		self._commandCallbacks[ command ].append( callback )
+			logger.warning( f"{ self.type } - { self._UUID } - has no handler for { command }" )
+			return
 
-	def onCommand ( self, command, data ):
-		if command in self._commandCallbacks:
-			for callback in self._commandCallbacks[ command ]:
-				callback( data )
+		for callback in self._commandCallbacks[ command ][ : ]:
+			callback( data )
 
-	def setOnChange ( self, change, callback ):
-		if change not in self._changeCallbacks:
-			self._changeCallbacks[ change ] = [ ]
-		self._changeCallbacks[ change ].append( callback )
+	def setOnChange ( self, change: str, callback: Callable ) -> Callable:
+		"""
+		Adds a callback for a local change, synced or not. Use commands.any to get every change.
 
-	def onChange ( self, change, data ):
-		if change in self._changeCallbacks:
-			for callback in self._changeCallbacks[ change ]:
-				callback( data )
+		:param change: one of commands, or of changes for the modules that have some
+		:param callback: function( data, change ), data has the same shape as the command data
+		:return: unsubscribe function, removes this subscription only, safe to call twice
+		"""
+		return self._subscribe( self._changeCallbacks, change, callback )
 
-	def getState ( self ):
-		return { }
+	def removeOnChange ( self, change: str, callback: Callable ) -> bool:
+		"""
+		Removes one subscription of callback for change.
 
-	def setState ( self, state ):
-		return
-	
-	def delete ( self ):
-		return
+		:param change: one of commands
+		:param callback: function given to setOnChange
+		:return: True if a subscription was removed
+		"""
+		return self._unsubscribe( self._changeCallbacks, change, callback )
+
+	def onChange ( self, change: str, data: dict ) -> None:
+		"""
+		Calls the callbacks of change, then the commands.any callbacks.
+
+		:param change: one of commands
+		:param data: same shape as the command data
+		"""
+		for callback in self._changeCallbacks.get( change, [ ] )[ : ]:
+			callback( data, change )
+
+		if change != self.commands.any:
+			for callback in self._changeCallbacks.get( self.commands.any, [ ] )[ : ]:
+				callback( data, change )
+
+	@property
+	def label ( self ) -> str:
+		return self._label
+
+	def setLabel ( self, label: str, sync: bool=False ) -> None:
+		"""
+		:param label: display name
+		:param sync: send the command to the other peers
+		"""
+		self._label = label
+
+		self.onChange( self.commands.setLabel, { "label": self.label } )
+
+		if sync is True:
+			self.output( self.commands.setLabel, { "label": self.label } )
+
+	@property
+	def lock ( self ) -> bool:
+		return self._lock
+
+	def setLock ( self, lock: bool, sync: bool=False ) -> None:
+		"""
+		Lock flag, synced like any property. Advisory: a locked module still accepts changes,
+		the application decides what locked means ( not pickable, read only ... ).
+
+		:param lock: locked or not
+		:param sync: send the command to the other peers
+		"""
+		self._lock = bool( lock )
+
+		self.onChange( self.commands.setLock, { "lock": self.lock } )
+
+		if sync is True:
+			self.output( self.commands.setLock, { "lock": self.lock } )
+
+	def getState ( self ) -> dict:
+		"""
+		Full state, extend in children: `{ **super( ).getState( ), "myField": self.myField }`.
+
+		:return: state, plain values only
+		"""
+		return {
+			"label": self._label,
+			"lock": self._lock
+		}
+
+	def setState ( self, state: dict ) -> None:
+		"""
+		Applies a state, extend in children calling `super( ).setState( state )` first.
+		Fields can be missing ( states from older peers ): only those present are applied.
+
+		:param state: same shape as getState
+		"""
+		if "label" in state:
+			self.setLabel( state[ "label" ] )
+		if "lock" in state:
+			self.setLock( state[ "lock" ] )
+
+	def outputState ( self ) -> dict:
+		"""
+		SET_STATE payload of the full state, for peers joining late. Not sent by this method.
+
+		:return: payload
+		"""
+		return self.encode( self.commands.setState, self.getState( ) )
+
+	def delete ( self, sync: bool=False ) -> None:
+		"""
+		Called by the registry when the module is removed. Extend in children calling
+		`super( ).delete( sync )` last: it clears the change callbacks, so that an application
+		still holding the module is not called anymore.
+
+		:param sync: True when the removal is local and synced, False when received
+		"""
+		self._changeCallbacks.clear( )
+
+	def _subscribe ( self, callbacksMap: dict, key: str, callback: Callable ) -> Callable:
+		"""
+		:param callbacksMap: key -> [ callback ]
+		:param key: command or change
+		:param callback: function to add
+		:return: unsubscribe function
+		"""
+		callbacksMap.setdefault( key, [ ] ).append( callback )
+		subscribed = True
+
+		def unsubscribe ( ) -> None:
+			nonlocal subscribed
+			if subscribed:
+				subscribed = False
+				self._unsubscribe( callbacksMap, key, callback )
+
+		return unsubscribe
+
+	def _unsubscribe ( self, callbacksMap: dict, key: str, callback: Callable ) -> bool:
+		"""
+		Removes the first subscription of callback, and the key once empty.
+
+		:param callbacksMap: key -> [ callback ]
+		:param key: command or change
+		:param callback: function to remove
+		:return: True if a subscription was removed
+		"""
+		callbacks = callbacksMap.get( key, [ ] )
+		if callback not in callbacks:
+			return False
+
+		callbacks.remove( callback )
+		if len( callbacks ) == 0:
+			del callbacksMap[ key ]
+		return True
