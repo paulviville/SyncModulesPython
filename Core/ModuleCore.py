@@ -36,6 +36,8 @@ class ModuleCore:
 		setState = "SET_STATE"
 		setLabel = "SET_LABEL"
 		setLock = "SET_LOCK"
+		addTag = "ADD_TAG"
+		removeTag = "REMOVE_TAG"
 
 	def __init__ ( self, UUID: str=None, label: str=None ):
 		"""
@@ -45,6 +47,7 @@ class ModuleCore:
 		self._UUID = UUID if UUID is not None else newUUID( )
 		self._label = label if label is not None else self.type
 		self._lock = False
+		self._tags = { } ### tag -> None, a set in insertion order, compared as a set
 
 		self._outputFn = None
 		self._commandCallbacks = { } ### command -> [ callback( data ) ]
@@ -55,6 +58,8 @@ class ModuleCore:
 		self.setOnCommand( self.commands.setState, lambda state: self.setState( state ) )
 		self.setOnCommand( self.commands.setLabel, lambda data: self.setLabel( data[ "label" ] ) )
 		self.setOnCommand( self.commands.setLock, lambda data: self.setLock( data[ "lock" ] ) )
+		self.setOnCommand( self.commands.addTag, lambda data: self.addTag( ( data or { } ).get( "tag" ) ) )
+		self.setOnCommand( self.commands.removeTag, lambda data: self.removeTag( ( data or { } ).get( "tag" ) ) )
 
 	@property
 	def UUID ( self ) -> str:
@@ -86,10 +91,10 @@ class ModuleCore:
 
 		:param payload: see the class documentation
 		"""
-		command = payload.get( "command" )
+		command, data = self.decode( payload )
 
 		try:
-			self.onCommand( command, payload.get( "data" ) )
+			self.onCommand( command, data )
 		except Exception:
 			logger.exception( f"{ self.type } - { self._UUID } - { command } failed" )
 
@@ -103,18 +108,30 @@ class ModuleCore:
 		if self._outputFn is not None:
 			self._outputFn( self.encode( command, data ) )
 
+	### placeholders
+	def decode ( self, payload: dict ) -> tuple:
+		"""
+		:param payload: see the class documentation
+		:return: ( command, data )
+		"""
+		### data -> commandDataDecoder( command, data )
+		return payload.get( "command" ), payload.get( "data" )
+
 	def encode ( self, command: str, data: dict ) -> dict:
 		"""
 		:param command: one of commands
 		:param data: command dependent
 		:return: payload
 		"""
-		return {
+		payload = {
 			"moduleUUID": self._UUID,
 			"timestamp": now( ),
 			"command": command,
 			"data": data
 		}
+		### data -> commandDataEncoder( command, data )
+		return payload
+	###
 
 	def setOnCommand ( self, command: str, callback: Callable ) -> Callable:
 		"""
@@ -219,16 +236,76 @@ class ModuleCore:
 		if sync is True:
 			self.output( self.commands.setLock, { "lock": self.lock } )
 
+	@property
+	def tags ( self ) -> list:
+		"""
+		Tags, a copy in insertion order. The order is not part of the contract: compare as a set.
+		"""
+		return [ *self._tags ]
+
+	def hasTag ( self, tag: str ) -> bool:
+		"""
+		:param tag: tag
+		:return: True if the module has the tag
+		"""
+		return tag in self._tags
+
+	def addTag ( self, tag: str, sync: bool=False ) -> None:
+		"""
+		Adds a tag. No-op ( no onChange, no output ) if the tag is already there.
+		A tag that is not a string is ignored with a warning.
+
+		:param tag: tag
+		:param sync: send the command to the other peers
+		"""
+		if not isinstance( tag, str ):
+			logger.warning( f"{ self.type } - { self._UUID } - addTag ignored, tag is not a string: { tag !r}" )
+			return
+		if tag in self._tags:
+			return
+
+		self._tags[ tag ] = None
+
+		self.onChange( self.commands.addTag, { "tag": tag } )
+
+		if sync is True:
+			self.output( self.commands.addTag, { "tag": tag } )
+
+	def removeTag ( self, tag: str, sync: bool=False ) -> None:
+		"""
+		Removes a tag. No-op ( no onChange, no output ) if the tag is missing.
+		A tag that is not a string is ignored with a warning.
+
+		:param tag: tag
+		:param sync: send the command to the other peers
+		"""
+		if not isinstance( tag, str ):
+			logger.warning( f"{ self.type } - { self._UUID } - removeTag ignored, tag is not a string: { tag !r}" )
+			return
+		if tag not in self._tags:
+			return
+
+		del self._tags[ tag ]
+
+		self.onChange( self.commands.removeTag, { "tag": tag } )
+
+		if sync is True:
+			self.output( self.commands.removeTag, { "tag": tag } )
+
 	def getState ( self ) -> dict:
 		"""
 		Full state, extend in children: `{ **super( ).getState( ), "myField": self.myField }`.
 
 		:return: state, plain values only
 		"""
-		return {
+		state = {
 			"label": self._label,
 			"lock": self._lock
 		}
+		### only when not empty: states without tags stay as before
+		if self._tags:
+			state[ "tags" ] = [ *self._tags ]
+		return state
 
 	def setState ( self, state: dict ) -> None:
 		"""
@@ -241,6 +318,13 @@ class ModuleCore:
 			self.setLabel( state[ "label" ] )
 		if "lock" in state:
 			self.setLock( state[ "lock" ] )
+		if "tags" in state:
+			### replaces the set, one onChange per change; not a list clears it
+			tags = state[ "tags" ] if isinstance( state[ "tags" ], list ) else [ ]
+			for tag in [ tag for tag in self.tags if tag not in tags ]:
+				self.removeTag( tag )
+			for tag in tags:
+				self.addTag( tag )
 
 	def outputState ( self ) -> dict:
 		"""
