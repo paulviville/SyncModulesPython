@@ -15,11 +15,26 @@ def newUUID ( ) -> str:
 	return str( uuid.uuid4( ) )
 
 
+_clock = None ### function( ) -> ms, replaces the real clock when set ( tests, harness )
+
+
 def now ( ) -> int:
 	"""
 	:return: current time in ms, same as Date.now( ) in JS
 	"""
+	if _clock is not None:
+		return _clock( )
 	return int( time.time( ) * 1000 )
+
+
+def setClock ( clock ) -> None:
+	"""
+	Replaces the clock used by now( ), as tests pin Date.now in JS.
+
+	:param clock: function( ) -> ms, None for the real clock
+	"""
+	global _clock
+	_clock = clock
 
 
 def toPlain ( value ):
@@ -88,3 +103,31 @@ def _finite ( value ):
 	if isinstance( value, ( list, tuple ) ):
 		return [ _finite( item ) for item in value ]
 	return value
+
+
+def truthy ( value ) -> bool:
+	"""
+	JS truthiness: None, False, 0, NaN and "" are falsy, everything else ( empty lists and dicts
+	included ) is truthy. Used where the JS reference tests `if ( value )` or `value || default`.
+
+	:param value: any value
+	:return: True if JS would treat the value as true
+	"""
+	if value is None or value is False or value == "":
+		return False
+	if isinstance( value, ( int, float ) ) and not isinstance( value, bool ):
+		return value == value and value != 0
+	return True
+
+
+def orDefault ( values, i: int, default ):
+	"""
+	JS `values[ i ] || default`: the default for missing and falsy components.
+
+	:param values: sequence
+	:param i: index
+	:param default: used when the component is missing or falsy
+	:return: component or default
+	"""
+	value = values[ i ] if 0 <= i < len( values ) else None
+	return value if truthy( value ) else default
