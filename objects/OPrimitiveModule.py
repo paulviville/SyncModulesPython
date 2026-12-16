@@ -1,6 +1,6 @@
-from .Core.ModuleCore import logger
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import components, constantsValues
+from ..Core.ModuleCore import logger
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import components, constantsValues
 from .ObjectModule import ObjectModule
 
 

@@ -1,8 +1,8 @@
 import math
 
-from .Core.ModuleCore import logger
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import components
+from ..Core.ModuleCore import logger
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import components
 from .ObjectModule import ObjectModule
 
 

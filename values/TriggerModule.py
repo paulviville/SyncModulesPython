@@ -1,5 +1,5 @@
-from .Core.ModuleCore import ModuleCore
-from .Core.ModuleTypes import ModuleTypes
+from ..Core.ModuleCore import ModuleCore
+from ..Core.ModuleTypes import ModuleTypes
 
 
 class TriggerModule ( ModuleCore ):

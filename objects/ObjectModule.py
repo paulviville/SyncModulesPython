@@ -1,4 +1,4 @@
-from .Core.ModuleTypes import ModuleTypes
+from ..Core.ModuleTypes import ModuleTypes
 from .TransformModule import TransformModule
 
 

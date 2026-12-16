@@ -1,6 +1,6 @@
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import toPlain
-from .TransformModule import TransformModule
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import toPlain
+from ..objects.TransformModule import TransformModule
 
 
 class CameraModule ( TransformModule ):

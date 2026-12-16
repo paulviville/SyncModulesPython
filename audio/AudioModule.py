@@ -1,8 +1,8 @@
 import math
 
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import now, toPlain
-from .ObjectModule import ObjectModule
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import now, toPlain
+from ..objects.ObjectModule import ObjectModule
 
 
 class AudioModule ( ObjectModule ):

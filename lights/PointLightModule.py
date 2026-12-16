@@ -1,5 +1,5 @@
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import toPlain
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import toPlain
 from .LightModule import LightModule
 
 

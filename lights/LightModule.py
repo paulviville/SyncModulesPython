@@ -1,5 +1,5 @@
-from .Core.utils import components, toPlain
-from .ObjectModule import ObjectModule
+from ..Core.utils import components, toPlain
+from ..objects.ObjectModule import ObjectModule
 
 
 class LightModule ( ObjectModule ):

@@ -1,5 +1,5 @@
-from .Core.ModuleTypes import ModuleTypes
-from .ObjectModule import ObjectModule
+from ..Core.ModuleTypes import ModuleTypes
+from ..objects.ObjectModule import ObjectModule
 
 
 class NoteModule ( ObjectModule ):

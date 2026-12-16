@@ -1,6 +1,6 @@
-from .Core.ModuleCore import ModuleCore
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import components
+from ..Core.ModuleCore import ModuleCore
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import components
 
 
 class TransformModule ( ModuleCore ):

@@ -1,5 +1,5 @@
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import components
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import components
 from .LightModule import LightModule
 
 

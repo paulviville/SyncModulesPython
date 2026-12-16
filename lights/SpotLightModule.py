@@ -1,7 +1,7 @@
 import math
 
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import toPlain
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import toPlain
 from .PointLightModule import PointLightModule
 
 

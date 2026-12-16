@@ -1,7 +1,7 @@
 from .AudioModule import AudioModule
-from .Core.ModuleCore import logger
-from .Core.ModuleTypes import ModuleTypes
-from .Core.utils import toPlain
+from ..Core.ModuleCore import logger
+from ..Core.ModuleTypes import ModuleTypes
+from ..Core.utils import toPlain
 
 
 class PositionalAudioModule ( AudioModule ):
