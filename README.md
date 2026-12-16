@@ -21,15 +21,34 @@ if module is not None:
 
 The library does no networking. SyncModulesPython_Client has a `ClientNetwork` and a `ClientManager` to connect to the server. Use `toJSON` to write the messages: `json.dumps` writes NaN as is, and the server drops those messages.
 
+## Layout
+
+Same folders as the JS SyncModules. Import the package, not the files: importing it registers every type.
+
+| Folder | Content |
+|---|---|
+| `Core/` | `ModuleCore`, `ModuleTypes`, `ModulesRegistry`, `TemplateModule`, `utils` |
+| `values/` | File, Note, Ping, Scalar, Switch, TextLog, Text, Trigger, Vector3 |
+| `objects/` | Avatar, BezierCurve, BezierPatch, Displays, GLTF, Image360, Image, Mesh, OCamera, OPrimitive, Object, Points, Primitive, Skeleton, Transform |
+| `lights/` | Light ( abstract ), AmbientLight, DirectionalLight, PointLight, SpotLight |
+| `audio/` | Audio, PositionalAudio |
+| `legacy/` | Camera, Line |
+
 ## Modules
 
 | Base | Types |
 |---|---|
-| `ModuleCore` | `ScalarModule`, `SwitchModule`, `TextModule`, `Vector3Module`, `TriggerModule`, `LineModule`, `TextLogModule`, `PingModule`, `TransformModule` |
-| `TransformModule` | `CameraModule`, `DisplaysModule`, `ObjectModule` ( scene graph ) |
-| `ObjectModule` | `OPrimitiveModule`, `MeshModule`, `ImageModule`, `Image360Module`, `NoteModule`, `AudioModule`, `PositionalAudioModule`, `AvatarModule`, and the lights: `AmbientLightModule`, `DirectionalLightModule`, `PointLightModule`, `SpotLightModule` |
+| `ModuleCore` | `ScalarModule`, `SwitchModule`, `TextModule`, `Vector3Module`, `TriggerModule`, `LineModule`, `TextLogModule`, `PingModule`, `TransformModule`, `FileModule`, `PointsModule`, `SkeletonModule` |
+| `TransformModule` | `CameraModule`, `PrimitiveModule`, `ObjectModule` ( scene graph ) |
+| `ObjectModule` | `OPrimitiveModule`, `MeshModule`, `ImageModule`, `Image360Module`, `NoteModule`, `AudioModule`, `PositionalAudioModule`, `AvatarModule`, `DisplaysModule`, `OCameraModule`, and the lights: `AmbientLightModule`, `DirectionalLightModule`, `PointLightModule`, `SpotLightModule` |
+| `PointsModule` | `BezierCurveModule`, `BezierPatchModule` |
+| `FileModule` | `GLTFModule` |
 
-The legacy JS types ( File, GLTF, Points, BezierCurve, BezierPatch, Primitive, Skeleton ) are not ported: the registry ignores them with a warning.
+32 types, as in JS SyncModules `0ecace7`. File, GLTF, Points, BezierCurve, BezierPatch, Primitive and Skeleton are JS legacy types, ported for wire compatibility.
+
+Every module has tags: `addTag( tag, sync )`, `removeTag( tag, sync )`, `hasTag( tag )`, `tags`. Adding a present tag or removing a missing one does nothing. A tag that is not a string is ignored with a warning. `tags` is in the state only when not empty.
+
+`input` and `output` go through `decode( payload )` and `encode( command, data )`: placeholders as in JS, for later changes of the data format. Override them in a subclass, not in the callers.
 
 To add a type, copy `Core/TemplateModule.py` and import it in `__init__.py`.
 
@@ -41,3 +60,4 @@ To add a type, copy `Core/TemplateModule.py` and import it in `__init__.py`.
 - An unset image, mesh or audio file is `None`.
 - `ModulesRegistry.UUID` ( static ) is `ModulesRegistry.registryUUID`, `ModuleTypes.list` is a method.
 - Modules are not thread safe: use a registry from one thread.
+- `Date.now` is `utils.now( )`. Tests pin it with `utils.setClock( lambda: ms )` and set it back with `utils.setClock( None )`.
