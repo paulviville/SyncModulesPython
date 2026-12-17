@@ -28,7 +28,8 @@ Same folders as the JS SyncModules. Import the package, not the files: importing
 | Folder | Content |
 |---|---|
 | `Core/` | `ModuleCore`, `ModuleTypes`, `ModulesRegistry`, `TemplateModule`, `utils` |
-| `values/` | File, Note, Ping, Scalar, Switch, TextLog, Text, Trigger, Vector3 |
+| `values/` | Boolean, Color, File, Note, Ping, Scalar, Switch, TextLog, Text, Trigger, Vector3 |
+| `menu/` | Menu, Button, ColorPicker, Label, Selector, Slider, TextInput, Toggle |
 | `objects/` | Avatar, BezierCurve, BezierPatch, Displays, GLTF, Image360, Image, Mesh, OCamera, OPrimitive, Object, Points, Primitive, Skeleton, Transform |
 | `lights/` | Light ( abstract ), AmbientLight, DirectionalLight, PointLight, SpotLight |
 | `audio/` | Audio, PositionalAudio |
@@ -38,13 +39,19 @@ Same folders as the JS SyncModules. Import the package, not the files: importing
 
 | Base | Types |
 |---|---|
-| `ModuleCore` | `ScalarModule`, `SwitchModule`, `TextModule`, `Vector3Module`, `TriggerModule`, `LineModule`, `TextLogModule`, `PingModule`, `TransformModule`, `FileModule`, `PointsModule`, `SkeletonModule` |
+| `ModuleCore` | `ScalarModule`, `SwitchModule`, `TextModule`, `Vector3Module`, `TriggerModule`, `LineModule`, `TextLogModule`, `PingModule`, `TransformModule`, `FileModule`, `PointsModule`, `SkeletonModule`, `BooleanModule`, `ColorModule`, `MenuModule` |
 | `TransformModule` | `CameraModule`, `PrimitiveModule`, `ObjectModule` ( scene graph ) |
 | `ObjectModule` | `OPrimitiveModule`, `MeshModule`, `ImageModule`, `Image360Module`, `NoteModule`, `AudioModule`, `PositionalAudioModule`, `AvatarModule`, `DisplaysModule`, `OCameraModule`, and the lights: `AmbientLightModule`, `DirectionalLightModule`, `PointLightModule`, `SpotLightModule` |
 | `PointsModule` | `BezierCurveModule`, `BezierPatchModule` |
 | `FileModule` | `GLTFModule` |
+| `BooleanModule` | `ToggleModule` |
+| `ColorModule` | `ColorPickerModule` |
+| `ScalarModule` | `SliderModule` |
+| `TextLogModule` | `SelectorModule` |
+| `TextModule` | `TextInputModule`, `LabelModule` |
+| `TriggerModule` | `ButtonModule` |
 
-32 types, as in JS SyncModules `0ecace7`. File, GLTF, Points, BezierCurve, BezierPatch, Primitive and Skeleton are JS legacy types, ported for wire compatibility.
+42 types, as in JS SyncModules `fb44c28`. SwitchModule is deprecated: use BooleanModule ( ToggleModule in menus ). File, GLTF, Points, BezierCurve, BezierPatch, Primitive and Skeleton are JS legacy types, ported for wire compatibility.
 
 Every module has tags: `addTag( tag, sync )`, `removeTag( tag, sync )`, `hasTag( tag )`, `tags`. Adding a present tag or removing a missing one does nothing. A tag that is not a string is ignored with a warning. `tags` is in the state only when not empty.
 
